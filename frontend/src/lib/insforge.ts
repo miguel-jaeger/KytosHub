@@ -2,8 +2,8 @@ import { createClient } from '@insforge/sdk';
 import { translateAuthError } from './errors';
 import { clearAuth, clearStoredCondominium } from './auth-storage';
 
-const INSFORGE_URL = import.meta.env.VITE_INSFORGE_URL || 'https://5vvsyy6z.us-east.insforge.app';
-const ANON_KEY = import.meta.env.VITE_INSFORGE_ANON_KEY || 'anon_5f9299a95b22ec28e9448096df4bf583846acc6706e489d739c8b0a6c8b0bc14';
+const INSFORGE_URL = import.meta.env.VITE_INSFORGE_URL || 'https://insforge-production-2de493a9.up.railway.app';
+const ANON_KEY = import.meta.env.VITE_INSFORGE_ANON_KEY || 'anon_3c770b6f7483a9299b7cdf969454c08ac770fc483ac3a2b41ff7eb13bf065213';
 
 export const insforge = createClient({
   baseUrl: INSFORGE_URL,
