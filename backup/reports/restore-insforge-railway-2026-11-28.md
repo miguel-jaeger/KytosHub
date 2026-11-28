@@ -83,25 +83,30 @@ ya venía sin esa clave.
    aplicado al backend; el botón "Crear cuenta" se eliminó del login. Los usuarios se
    crean desde administración (la API admin sigue funcionando).
 
+5. **Edge functions (resuelto).** El servicio `deno` ya existía y estaba sano
+   (`DENO_RUNTIME_URL=http://deno.railway.internal:7133`), pero su worker ejecuta el
+   código con `new Function(...)` y espera CommonJS, mientras que las 26 funciones están
+   escritas para Deno Deploy (`import` + `export default`).
+   Solución aplicada sin reescribir las funciones: se guarda en `functions.definitions`
+   un wrapper CommonJS que expone el `Deno` mock del worker en `globalThis` e importa el
+   TypeScript original desde un `data:application/typescript;base64,...` (Deno lo soporta,
+   incluidos los `npm:`), delegando en el `export default`. Script reproducible:
+   `deploy/deno-runtime/wrap-functions.mjs` — **hay que ejecutarlo después de cada
+   `functions deploy`**. Verificado: `keepalive` responde 200 y `towers` devuelve las
+   torres reales de `condo_condominio_molles`.
+
 ## Pendientes
 
-1. **Edge functions: ESM vs CommonJS.** El servicio `deno` **sí existe** y está sano
-   (puerto 7133, `DENO_RUNTIME_URL=http://deno.railway.internal:7133`), pero su worker
-   ejecuta el código con `new Function(...)` y espera `module.exports`, mientras que las
-   26 funciones están escritas para Deno Deploy (`import` + `export default`). Resultado:
-   `Cannot use import statement outside a module`. Opciones: portar las funciones a
-   CommonJS (recordar que `createAdminClient` no se inyecta) o desplegar un runtime ESM
-   propio en el servicio `deno`.
-2. **SMTP**: secretos en el vault y configuración validada, pero Railway **no tiene salida
-   SMTP**: `smtp.gmail.com:465/587` falla con `connect ENETUNREACH 2607:f8b0:...` y el
-   puerto 25 da timeout. Opciones: relay SMTP con IPv4 (Brevo/SendGrid/Mailgun/Resend) o
-   habilitar la salida en Railway.
-3. **OAuth**: `auth.oauth_configs` se restauró con `use_shared_key = true`, que solo
+1. **SMTP**: los secretos están en el vault y la configuración se aplicó, pero Railway
+   **no tiene salida SMTP**: `smtp.gmail.com:465/587` falla con
+   `connect ENETUNREACH 2607:f8b0:...` y el puerto 25 da timeout. Opciones: relay SMTP con
+   IPv4 (Brevo/SendGrid/Mailgun/Resend) o habilitar la salida en Railway.
+2. **OAuth**: `auth.oauth_configs` se restauró con `use_shared_key = true`, que solo
    funciona en la nube de InsForge. Hay que crear apps propias de Google/GitHub y
    registrar los callbacks del dominio nuevo.
-4. **Turnstile**: secretos copiados; falta probarlos cuando exista el runtime de funciones
-   (`verify-turnstile`).
-5. **RLS preexistente**: `tenant_users` devuelve `42P17 infinite recursion` al consultarlo
+3. **Turnstile**: secretos copiados; falta probarlos en un flujo real de login/registro
+   con `verify-turnstile`.
+4. **RLS preexistente**: `tenant_users` devuelve `42P17 infinite recursion` al consultarlo
    con rol `authenticated` (la política se consulta a sí misma). Ya venía así en el origen;
    las pantallas lo evitan usando funciones con cliente admin.
 
