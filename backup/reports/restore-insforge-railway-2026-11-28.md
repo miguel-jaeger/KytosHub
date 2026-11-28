@@ -40,33 +40,56 @@ InsForge desplegada en Railway.
 | Vistas | 1 | 1 |
 | Edge functions | 26 | 26 |
 
+## Secretos de la app (recuperados del proyecto cloud)
+
+Se copiaron desde el proyecto anterior (`5vvsyy6z.us-east.insforge.app`) al vault del
+proyecto de Railway:
+
+| Secreto | Estado |
+|---|---|
+| `SMTP_PASSWORD` | copiado (16 chars) |
+| `TURNSTILE_SECRET_KEY` | copiado |
+| `TURNSTILE_HOSTNAMES` | copiado |
+| `VERCEL_WEBHOOK_SECRET` | copiado |
+| `INSFORGE_API_KEY` | creado con la API key del proyecto nuevo (lo leen las edge functions) |
+
+`GOOGLE_VISION_API_KEY` (OCR de placas) **no existe en el proyecto de origen**: `plate-ocr`
+ya venía sin esa clave.
+
 ## Pendientes en el despliegue de Railway
 
 Estos puntos **no** son datos ni código del repo: son configuración de servicios del
 proyecto en Railway.
 
-1. **PostgREST no valida los JWT del backend.** El servicio de auth firma tokens RS256
-   con la clave `JWT_PUBLIC_KEY`, pero PostgREST responde
-   `PGRST301 JWSError JWSInvalidSignature` a un token de login válido. Hay que darle a
-   PostgREST la clave pública del proyecto:
-   - `PGRST_JWT_SECRET` = valor de `JWT_PUBLIC_KEY` (secreto reservado del proyecto).
-   - Debe ser **el mismo** `JWT_SECRET`/`ENCRYPTION_KEY` en todos los servicios
-     (`insforge`, `auth`, `postgrest`, `deno`) para que los secretos del vault se
-     descifren igual en todas partes.
+1. **PostgREST no valida los JWT del backend.** El auth firma **RS256** (no HS256) y
+   publica la clave en `/.well-known/jwks.json`; PostgREST responde
+   `PGRST301 JWSError JWSInvalidSignature` a un token de login válido. Fix:
+   - En el servicio **postgrest**, `PGRST_JWT_SECRET` = contenido completo (una línea) de
+     `https://insforge-production-2de493a9.up.railway.app/.well-known/jwks.json`
+     (formato JWKS: `{"keys":[{"kty":"RSA",...}]}`), y reiniciar el servicio.
+   - Usar el mismo `JWT_SECRET` y `ENCRYPTION_KEY` en `insforge`, `auth`, `postgrest` y
+     `deno`, para que el vault se descifre igual en todos los servicios.
+   - Verificación: `GET /api/database/records/tenants?limit=1` con el `accessToken` de un
+     login debe devolver 200 (hoy devuelve 401 `PGRST301`).
 2. **Falta el runtime de funciones (Deno).** El backend reporta `isDenoConfigured: false`
    y las invocaciones fallan con `Cannot use import statement outside a module`.
-   Hace falta el servicio `deno` del stack oficial y `DENO_RUNTIME_URL=http://<deno>:7133`
-   en el servicio `insforge`.
+   Hace falta el servicio `deno` del stack oficial (puerto 7133, imagen
+   `denoland/deno:alpine-2.0.6`, carpeta `functions/` del repo de InsForge) y
+   `DENO_RUNTIME_URL=http://<deno>:7133` en el servicio `insforge`.
    Además, el runtime autoalojado ejecuta el código con `new Function(...)`
    (`module.exports`), mientras que las 26 funciones del repo están escritas para Deno
-   Deploy (`import` + `export default`): al habilitar el runtime habrá que adaptar el
-   contrato de las funciones o usar una imagen de InsForge que soporte ESM.
-3. **SMTP sin configurar** (`smtpConfig.enabled = false`). Recrear el secreto
-   `SMTP_PASSWORD` (app password de Gmail) y aplicar `insforge.toml`.
+   Deploy (`import` + `export default`): al habilitar el runtime habrá que portar las
+   funciones a CommonJS o desplegar un runtime propio que soporte ESM.
+3. **SMTP**: los secretos están en el vault y la configuración se intentó aplicar, pero
+   Railway **no tiene salida SMTP**: `smtp.gmail.com:465/587` falla con
+   `connect ENETUNREACH 2607:f8b0:...` (resuelve IPv6 sin ruta) y el puerto 25 da timeout.
+   Opciones: usar un relay SMTP con IPv4 (Brevo/SendGrid/Mailgun/Resend) o habilitar la
+   salida SMTP/IPv6 en Railway.
 4. **OAuth**: `auth.oauth_configs` se restauró con `use_shared_key = true`, que solo
    funciona en la nube de InsForge. Hay que crear apps propias de Google/GitHub y
-   registrar los callbacks.
-5. **Turnstile**: faltan `TURNSTILE_SECRET_KEY` y `TURNSTILE_HOSTNAMES`.
+   registrar los callbacks del dominio nuevo.
+5. **Turnstile**: secretos ya copiados; falta probarlos cuando exista el runtime de
+   funciones (`verify-turnstile`).
 
 ## Frontend
 
