@@ -56,40 +56,54 @@ proyecto de Railway:
 `GOOGLE_VISION_API_KEY` (OCR de placas) **no existe en el proyecto de origen**: `plate-ocr`
 ya venía sin esa clave.
 
-## Pendientes en el despliegue de Railway
+## Resuelto en Railway (2026-11-28)
 
-Estos puntos **no** son datos ni código del repo: son configuración de servicios del
-proyecto en Railway.
+1. **JWT de PostgREST (resuelto).** Causa raíz: el proxy del backend no reenvía el token
+   del cliente; genera **tokens HS256 propios con `JWT_SECRET`**
+   (`generatePostgrestAdminToken` / `AnonToken` / `UserToken`). Ese secreto tenía **10
+   caracteres** y PostgREST exige **32 como mínimo**, así que rechazaba todo con
+   `401 PGRST301 JWSError JWSInvalidSignature` aunque el valor coincidiera.
+   - Poner el JWKS en `PGRST_JWT_SECRET` **no** sirve: hace funcionar las llamadas
+     directas con el token RS256 de login, pero rompe las del proxy (HS256).
+   - Solución aplicada: `JWT_SECRET` de 64 caracteres en `insforge` y el mismo valor en
+     `PGRST_JWT_SECRET` de `postgrest`, con redespliegue de ambos. `ENCRYPTION_KEY` quedó
+     intacta para no invalidar el vault.
+   - Verificado: `/api/database/records/tenants` → 200 con el token de login.
+2. **Esquemas multi-tenant en PostgREST (resuelto).** `PGRST_DB_SCHEMAS` del entorno se
+   ignoraba porque el rol `postgres` tiene `pgrst.db_schemas='public'` **en la base**
+   (config in-database pisa el env) y `ALTER ROLE` está bloqueado en la API.
+   Solución: `select system.sync_postgrest_exposed_schemas();` (función del propio
+   backend), que deja `public` + los 12 `condo_*` y hace `NOTIFY pgrst 'reload
+   config'/'reload schema'`.
+3. **Permisos de esquema (resuelto).** El dump filtrado no incluía los `GRANT USAGE ON
+   SCHEMA`, lo que daba `403 permission denied for schema condo_x`. Se re-otorgaron
+   `USAGE` y `SELECT/INSERT/UPDATE/DELETE` a `anon`, `authenticated` y `project_admin` en
+   los 12 esquemas.
+4. **Registro público (deshabilitado).** `disable_signup = true` en `insforge.toml` y
+   aplicado al backend; el botón "Crear cuenta" se eliminó del login. Los usuarios se
+   crean desde administración (la API admin sigue funcionando).
 
-1. **PostgREST no valida los JWT del backend.** El auth firma **RS256** (no HS256) y
-   publica la clave en `/.well-known/jwks.json`; PostgREST responde
-   `PGRST301 JWSError JWSInvalidSignature` a un token de login válido. Fix:
-   - En el servicio **postgrest**, `PGRST_JWT_SECRET` = contenido completo (una línea) de
-     `https://insforge-production-2de493a9.up.railway.app/.well-known/jwks.json`
-     (formato JWKS: `{"keys":[{"kty":"RSA",...}]}`), y reiniciar el servicio.
-   - Usar el mismo `JWT_SECRET` y `ENCRYPTION_KEY` en `insforge`, `auth`, `postgrest` y
-     `deno`, para que el vault se descifre igual en todos los servicios.
-   - Verificación: `GET /api/database/records/tenants?limit=1` con el `accessToken` de un
-     login debe devolver 200 (hoy devuelve 401 `PGRST301`).
-2. **Falta el runtime de funciones (Deno).** El backend reporta `isDenoConfigured: false`
-   y las invocaciones fallan con `Cannot use import statement outside a module`.
-   Hace falta el servicio `deno` del stack oficial (puerto 7133, imagen
-   `denoland/deno:alpine-2.0.6`, carpeta `functions/` del repo de InsForge) y
-   `DENO_RUNTIME_URL=http://<deno>:7133` en el servicio `insforge`.
-   Además, el runtime autoalojado ejecuta el código con `new Function(...)`
-   (`module.exports`), mientras que las 26 funciones del repo están escritas para Deno
-   Deploy (`import` + `export default`): al habilitar el runtime habrá que portar las
-   funciones a CommonJS o desplegar un runtime propio que soporte ESM.
-3. **SMTP**: los secretos están en el vault y la configuración se intentó aplicar, pero
-   Railway **no tiene salida SMTP**: `smtp.gmail.com:465/587` falla con
-   `connect ENETUNREACH 2607:f8b0:...` (resuelve IPv6 sin ruta) y el puerto 25 da timeout.
-   Opciones: usar un relay SMTP con IPv4 (Brevo/SendGrid/Mailgun/Resend) o habilitar la
-   salida SMTP/IPv6 en Railway.
-4. **OAuth**: `auth.oauth_configs` se restauró con `use_shared_key = true`, que solo
+## Pendientes
+
+1. **Edge functions: ESM vs CommonJS.** El servicio `deno` **sí existe** y está sano
+   (puerto 7133, `DENO_RUNTIME_URL=http://deno.railway.internal:7133`), pero su worker
+   ejecuta el código con `new Function(...)` y espera `module.exports`, mientras que las
+   26 funciones están escritas para Deno Deploy (`import` + `export default`). Resultado:
+   `Cannot use import statement outside a module`. Opciones: portar las funciones a
+   CommonJS (recordar que `createAdminClient` no se inyecta) o desplegar un runtime ESM
+   propio en el servicio `deno`.
+2. **SMTP**: secretos en el vault y configuración validada, pero Railway **no tiene salida
+   SMTP**: `smtp.gmail.com:465/587` falla con `connect ENETUNREACH 2607:f8b0:...` y el
+   puerto 25 da timeout. Opciones: relay SMTP con IPv4 (Brevo/SendGrid/Mailgun/Resend) o
+   habilitar la salida en Railway.
+3. **OAuth**: `auth.oauth_configs` se restauró con `use_shared_key = true`, que solo
    funciona en la nube de InsForge. Hay que crear apps propias de Google/GitHub y
    registrar los callbacks del dominio nuevo.
-5. **Turnstile**: secretos ya copiados; falta probarlos cuando exista el runtime de
-   funciones (`verify-turnstile`).
+4. **Turnstile**: secretos copiados; falta probarlos cuando exista el runtime de funciones
+   (`verify-turnstile`).
+5. **RLS preexistente**: `tenant_users` devuelve `42P17 infinite recursion` al consultarlo
+   con rol `authenticated` (la política se consulta a sí misma). Ya venía así en el origen;
+   las pantallas lo evitan usando funciones con cliente admin.
 
 ## Frontend
 

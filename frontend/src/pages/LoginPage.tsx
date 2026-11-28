@@ -8,13 +8,10 @@ interface LoginPageProps {
 }
 
 export function LoginPage({ onSuccess }: LoginPageProps) {
-  const { signInWithPassword, signUp, signInWithGoogle, loading } = useAuth();
-  const [mode, setMode] = useState<'login' | 'register'>('login');
+  const { signInWithPassword, signInWithGoogle, loading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [name, setName] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [verificationPending, setVerificationPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState<string | null>(null);
@@ -39,24 +36,12 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
     setSubmitting(true);
 
     try {
-      if (mode === 'login') {
-        const { error: signInError } = await signInWithPassword(email, password, turnstileToken ?? '');
-        if (signInError) {
-          setError(signInError);
-          resetTurnstile();
-        } else {
-          onSuccess?.();
-        }
+      const { error: signInError } = await signInWithPassword(email, password, turnstileToken ?? '');
+      if (signInError) {
+        setError(signInError);
+        resetTurnstile();
       } else {
-        const { error: signUpError, requireVerification } = await signUp(email, password, name, turnstileToken ?? '');
-        if (signUpError) {
-          setError(signUpError);
-          resetTurnstile();
-        } else if (requireVerification) {
-          setVerificationPending(true);
-        } else {
-          onSuccess?.();
-        }
+        onSuccess?.();
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Error en la autenticación');
@@ -74,33 +59,6 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
     }
   };
 
-  const switchMode = () => {
-    setMode(mode === 'login' ? 'register' : 'login');
-    setError(null);
-    setVerificationPending(false);
-    resetTurnstile();
-  };
-
-  if (verificationPending) {
-    return (
-      <div className="min-h-screen bg-surface flex flex-col justify-center items-center p-container-margin md:p-xl">
-        <main className="w-full max-w-[400px] bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(15,23,42,0.05)] p-lg flex flex-col gap-lg text-center">
-          <span className="material-symbols-outlined fill text-secondary text-[40px] mx-auto">mark_email_read</span>
-          <h1 className="font-headline-lg-mobile text-headline-lg-mobile text-on-surface">Verifica tu correo</h1>
-          <p className="font-body-lg text-body-lg text-on-surface-variant">
-            Enviamos un código de 6 dígitos a <strong>{email}</strong>. Revisa tu bandeja de entrada para completar el registro.
-          </p>
-          <button
-            onClick={() => setVerificationPending(false)}
-            className="login-btn"
-          >
-            Volver al inicio de sesión
-          </button>
-        </main>
-      </div>
-    );
-  }
-
   return (
     <div className="min-h-screen bg-surface flex flex-col justify-center items-center p-container-margin md:p-xl">
       <main className="w-full max-w-[400px] bg-surface-container-lowest rounded-xl shadow-[0px_4px_20px_rgba(15,23,42,0.05)] p-lg flex flex-col gap-xl">
@@ -113,26 +71,6 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
         </div>
 
         <form className="flex flex-col gap-lg w-full" onSubmit={handleSubmit}>
-          {mode === 'register' && (
-            <div className="flex flex-col gap-sm">
-              <label className="font-body-sm text-body-sm text-on-surface-variant" htmlFor="name">
-                Nombre Completo
-              </label>
-              <div className="input-glass flex items-center rounded-lg px-md h-12 w-full gap-sm">
-                <span className="material-symbols-outlined text-outline">person</span>
-                <input
-                  className="bg-transparent border-none focus:ring-0 w-full font-body-lg text-body-lg text-on-surface placeholder-outline outline-none"
-                  id="name"
-                  placeholder="Juan Pérez"
-                  type="text"
-                  value={name}
-                  onChange={(e) => setName(e.target.value)}
-                  required
-                />
-              </div>
-            </div>
-          )}
-
           <div className="flex flex-col gap-sm">
             <label className="font-body-sm text-body-sm text-on-surface-variant" htmlFor="email">
               Correo Electrónico
@@ -175,13 +113,11 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
                 <span className="material-symbols-outlined">{showPassword ? 'visibility_off' : 'visibility'}</span>
               </button>
             </div>
-            {mode === 'login' && (
-              <div className="flex justify-end mt-xs">
-                <a className="font-body-sm text-body-sm text-secondary hover:underline" href="#">
-                  Olvidé mi contraseña
-                </a>
-              </div>
-            )}
+            <div className="flex justify-end mt-xs">
+              <a className="font-body-sm text-body-sm text-secondary hover:underline" href="#">
+                Olvidé mi contraseña
+              </a>
+            </div>
           </div>
 
           {TURNSTILE_ENABLED && (
@@ -189,7 +125,7 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
               <TurnstileWidget
                 key={turnstileKey}
                 onToken={setTurnstileToken}
-                action={mode === 'login' ? 'login' : 'signup'}
+                action="login"
               />
             </div>
           )}
@@ -206,19 +142,15 @@ export function LoginPage({ onSuccess }: LoginPageProps) {
               type="submit"
               disabled={submitting || loading}
             >
-              <span className="material-symbols-outlined">{mode === 'login' ? 'login' : 'person_add'}</span>
-              {submitting ? 'Procesando...' : mode === 'login' ? 'Iniciar Sesión' : 'Crear cuenta'}
-            </button>
-            <button
-              className="login-btn"
-              type="button"
-              onClick={switchMode}
-            >
-              <span className="material-symbols-outlined">switch_account</span>
-              {mode === 'login' ? 'Crear cuenta' : 'Ya tengo una cuenta'}
+              <span className="material-symbols-outlined">login</span>
+              {submitting ? 'Procesando...' : 'Iniciar Sesión'}
             </button>
           </div>
         </form>
+
+        <p className="font-body-sm text-body-sm text-on-surface-variant text-center">
+          ¿Aún no tienes acceso? Solicita tu cuenta al administrador de tu condominio.
+        </p>
 
         <div className="flex flex-col gap-md w-full">
           <div className="flex items-center gap-md w-full">
