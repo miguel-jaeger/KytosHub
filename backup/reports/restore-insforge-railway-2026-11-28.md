@@ -95,6 +95,12 @@ ya venía sin esa clave.
    `functions deploy`**. Verificado: `keepalive` responde 200 y `towers` devuelve las
    torres reales de `condo_condominio_molles`.
 
+6. **Historial de migraciones (sincronizado).** `system.custom_migrations` estaba vacío en
+   Railway: un `db migrations up --all` habría intentado reaplicar las 42 migraciones
+   sobre un esquema ya existente. Se copiaron las 42 filas del proyecto cloud (versiones
+   `20260901223224` … `20261110153500`) y `db migrations list` ya las reporta como
+   aplicadas.
+
 ## Pendientes
 
 1. **SMTP**: los secretos están en el vault y la configuración se aplicó, pero Railway
