@@ -1,13 +1,13 @@
-# Archivos locales de planificación (no se suben)
+﻿# Archivos locales de planificaciÃ³n (no se suben)
 RESUMEN-FUNCIONALIDADES.md
 
 # Dependencias
 node_modules/
 
-# Lockfile vacío de la raíz (el real vive en frontend/)
+# Lockfile vacÃ­o de la raÃ­z (el real vive en frontend/)
 /package-lock.json
 
-# Compilación
+# CompilaciÃ³n
 dist/
 
 # Variables de entorno
@@ -16,7 +16,7 @@ dist/
 !.env.example
 
 # Configuración local del CLI de InsForge (contiene la API key del proyecto)
-.insforge/project.json
+.insforge/
 
 # Logs y archivos del sistema
 *.log
@@ -29,3 +29,4 @@ backup/dumps/*
 backup/cloud/*
 !backup/dumps/.gitkeep
 !backup/cloud/.gitkeep
+
