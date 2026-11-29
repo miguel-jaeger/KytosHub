@@ -2,8 +2,11 @@ import { createClient } from '@insforge/sdk';
 import { translateAuthError } from './errors';
 import { clearAuth, clearStoredCondominium } from './auth-storage';
 
-const INSFORGE_URL = import.meta.env.VITE_INSFORGE_URL || 'https://insforge-production-2de493a9.up.railway.app';
-const ANON_KEY = import.meta.env.VITE_INSFORGE_ANON_KEY || 'anon_3c770b6f7483a9299b7cdf969454c08ac770fc483ac3a2b41ff7eb13bf065213';
+// Backend InsForge autoalojado en Railway. La URL y la anon key son públicas
+// (viajan en el bundle) y se fijan aquí a propósito: las variables de entorno
+// del hosting no deben poder apuntar por error al proyecto cloud anterior.
+const INSFORGE_URL = 'https://insforge-production-2de493a9.up.railway.app';
+const ANON_KEY = 'anon_3c770b6f7483a9299b7cdf969454c08ac770fc483ac3a2b41ff7eb13bf065213';
 
 export const insforge = createClient({
   baseUrl: INSFORGE_URL,
