@@ -21,7 +21,7 @@ Cannot use import statement outside a module
 
 ```bash
 node deploy/deno-runtime/wrap-functions.mjs            # todas las funciones
-node deploy/deno-runtime/wrap-functions.mjs keepalive  # solo una
+node deploy/deno-runtime/wrap-functions.mjs towers     # solo una
 ```
 
 > Ejecútalo **después de cada** `insforge functions deploy` (el CLI vuelve a guardar el
@@ -31,7 +31,6 @@ node deploy/deno-runtime/wrap-functions.mjs keepalive  # solo una
 Verificación:
 
 ```bash
-npx -y @insforge/cli functions invoke keepalive --method GET
 npx -y @insforge/cli functions invoke towers --method POST \
   --data '{"schema_name":"condo_condominio_mollles"}'
 ```

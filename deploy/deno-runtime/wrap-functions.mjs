@@ -15,7 +15,7 @@
  * Úsalo DESPUÉS de cada `insforge functions deploy`:
  *
  *   node deploy/deno-runtime/wrap-functions.mjs            # todas
- *   node deploy/deno-runtime/wrap-functions.mjs keepalive  # una
+ *   node deploy/deno-runtime/wrap-functions.mjs towers     # una
  *
  * Configuración: lee `.insforge/project.json` (oss_host + api_key) o usa
  * INSFORGE_BASE_URL / INSFORGE_API_KEY.
