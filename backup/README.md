@@ -3,6 +3,17 @@
 Esta carpeta concentra todo lo necesario para **recuperar el sistema completo** (multi-tenant)
 si InsForge se pausa, cambia de condiciones o hay que migrar de plataforma.
 
+## Estado de las salvas automáticas
+
+Las **salvas automáticas están desactivadas** (solo se ejecutan salvas manuales):
+
+- **Base de datos**: `system.database_config.backup_enabled = false`, sin tareas de backup en
+  `schedules.jobs` ni en `pg_cron`; PITR y backups de volumen de Railway sin programación.
+- **Código / CI**: sin workflows en `.github/workflows` ni ejecuciones programadas activas en
+  GitHub Actions (el antiguo `InsForge Keep-Alive` fue eliminado).
+- Las salvas existentes en `backup/` y `backup/cloud/` se conservan intactas para restauración.
+  Los comandos de este documento son manuales; no programarlos sin autorización.
+
 | Ruta | Qué guarda | ¿Va a git? |
 |------|-----------|-----------|
 | `backup/functions/` | Código exacto de las **26 edge functions desplegadas** + `manifest.json` con hashes | Sí |
